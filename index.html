@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="zavbox-gate.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Zavbox Racer</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "peerjs": "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/+esm",
+  "/npm/peerjs-js-binarypack@2.1.0/+esm": "https://cdn.jsdelivr.net/npm/peerjs-js-binarypack@2.1.0/+esm",
+  "mqtt": "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/+esm", "qrcode-generator": "https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.mjs"
+} }
+</script>
+</head>
+<body data-state="loading">
+<canvas id="gl"></canvas>
+<div id="speedfx"></div><div id="vignette"></div><div id="fade"></div>
+
+<section class="screen" id="s-loading"><div class="brand big"><span>ZAVBOX</span> RACER</div><div class="loader"><i></i></div><p id="load-msg">Building the circuit…</p></section>
+
+<section class="screen" id="s-menu">
+  <div class="menu-col">
+    <div class="brand"><span>ZAVBOX</span> RACER</div>
+    <p class="tag">Six cars. Three laps. One winner.</p>
+    <nav class="list">
+      <button data-nav data-act="race" class="primary">Race</button>
+      <button data-nav data-act="phone">Phone controller</button>
+      <button data-nav data-act="settings">Settings</button>
+      <button data-nav data-act="zavbox">Back to Zavbox</button>
+    </nav>
+  </div>
+  <div class="hint-bar"><span class="k">↑↓</span> Move <span class="k">A</span><span class="k">Enter</span> Select</div>
+</section>
+
+<section class="screen" id="s-cars">
+  <header class="top"><h2>Choose your car <small id="car-count" class="cls"></small></h2><div class="step">Step 1 of 2</div></header>
+  <div class="car-panel">
+    <div class="car-name"><button class="arrow" data-act="prevCar" aria-label="Previous car">‹</button><div><div id="car-cls" class="cls"></div><h1 id="car-name"></h1></div><button class="arrow" data-act="nextCar" aria-label="Next car">›</button></div>
+    <p id="car-blurb" class="blurb"></p>
+    <div class="stats" id="car-stats"></div>
+    <div class="paints" id="car-paints"></div>
+    <button data-nav data-act="toTracks" class="primary wide">Choose track</button>
+  </div>
+  <div class="hint-bar"><span class="k">←→</span> Car <span class="k">↑↓</span> Colour theme <span class="k">A</span> Next <span class="k">B</span> Back</div>
+</section>
+
+<section class="screen" id="s-tracks">
+  <header class="top"><h2>Choose your circuit</h2><div class="step">Step 2 of 2</div></header>
+  <div class="len-bar"><button class="len-pill" id="len-pill" data-opt="length" aria-label="Race length">‹ <span>Race length:</span> <b id="len-v">3 laps</b> ›</button></div>
+  <div class="track-row" id="track-row"></div>
+  <div class="hint-bar"><span class="k">←→</span> Circuit <span class="k">↑↓</span> Race length <span class="k">A</span> Race <span class="k">B</span> Back</div>
+</section>
+
+<section class="screen" id="s-intro"><div class="intro-card"><div class="cls" id="intro-sub"></div><h1 id="intro-title"></h1><p id="intro-meta"></p></div><div class="skip">Press <span class="k">A</span> / <span class="k">Enter</span> to skip</div></section>
+
+<section class="screen" id="s-hud">
+  <div class="hud-tl"><div class="pos"><b id="h-pos">1</b><small id="h-of">/6</small></div><div class="lap">LAP <b id="h-lap">1</b><span id="h-lapsw">/<span id="h-laps">3</span></span></div><div class="lap tleft" id="h-tleft"></div></div>
+  <div class="hud-tr"><div class="time" id="h-time">0:00.000</div><div class="laps-list" id="h-laplist"></div></div>
+  <canvas id="minimap" width="220" height="220"></canvas>
+  <div class="speedo"><svg viewBox="0 0 200 200"><path class="track" d="M 30 150 A 80 80 0 1 1 170 150"/><path id="h-arc" class="fill" d="M 30 150 A 80 80 0 1 1 170 150"/></svg><div class="spd"><b id="h-spd">0</b><small>km/h</small><div class="gear">GEAR <b id="h-gear">1</b></div></div></div>
+  <div class="hud-cond" id="h-cond"><div class="cond"><span>TYRES</span><i><b id="h-tyre"></b></i><em id="h-tyrev">100%</em></div><div class="cond"><span>DAMAGE</span><i><b id="h-dmg"></b></i><em id="h-dmgv">0%</em></div><div id="h-pit" class="pitmsg"></div></div>
+  <div id="h-count" class="count"></div>
+  <div id="h-msg" class="msg"></div>
+  <div id="h-board" class="board"></div>
+</section>
+
+<section class="screen modal" id="s-pause"><div class="panel"><h2>Paused</h2><nav class="list">
+  <button data-nav data-act="resume" class="primary">Resume</button><button data-nav data-act="restart">Restart race</button><button data-nav data-act="view">View: <span class="view-label">Outside</span></button><button data-nav data-act="camera">Camera: <span class="cam-label">Chase</span></button><button data-nav data-act="settings">Settings</button><button data-nav data-act="menu">Main menu</button><button data-nav data-act="zavbox">Back to Zavbox</button></nav></div></section>
+
+<section class="screen modal" id="s-results"><div class="panel wide"><div class="cls" id="r-track"></div><h2 id="r-title">Results</h2>
+  <table class="results"><thead><tr><th>Pos</th><th>Driver</th><th>Car</th><th>Time</th><th>Best lap</th></tr></thead><tbody id="r-body"></tbody></table>
+  <nav class="list row"><button data-nav data-act="restart" class="primary">Restart</button><button data-nav data-act="menu">Main menu</button><button data-nav data-act="zavbox">Back to Zavbox</button></nav></div></section>
+
+<section class="screen modal" id="s-settings"><div class="panel"><h2>Settings</h2><nav class="list">
+  <button data-nav data-opt="quality">Graphics: <b class="v"></b></button>
+  <button data-nav data-opt="sound">Sound: <b class="v"></b></button>
+  <button data-nav data-opt="view">View: <b class="v"></b></button>
+  <button data-nav data-opt="cam">Camera: <b class="v"></b></button>
+  <button data-nav data-opt="length">Race length: <b class="v"></b></button>
+  <button data-nav data-opt="custom">Custom laps: <b class="v"></b></button>
+  <button data-nav data-opt="damage">Damage: <b class="v"></b></button>
+  <button data-nav data-opt="wear">Tyre wear: <b class="v"></b></button>
+  <button data-nav data-opt="mand">Mandatory pit stop: <b class="v"></b></button>
+  <button data-nav data-opt="fps">FPS counter: <b class="v"></b></button>
+  <button data-nav data-act="back" class="primary">Done</button></nav>
+  <p class="small" id="set-gpu"></p></div></section>
+
+<section class="screen" id="s-draw">
+  <header class="top"><h2>Draw your own circuit</h2><div class="step">1–3 phones, or the mouse</div></header>
+  <div class="draw-wrap">
+    <canvas id="draw-cv" width="960" height="600" aria-label="Drawing area"></canvas>
+    <aside class="draw-side">
+      <div id="draw-qr" class="qr"></div>
+      <p class="small" id="draw-room">Starting the phone link…</p>
+      <ul id="draw-players" class="small"></ul>
+      <p id="draw-msg" class="small"></p>
+      <nav class="list">
+        <button data-nav data-act="drawPieces">Pieces: <span id="draw-n">1</span></button>
+        <button data-nav data-act="drawRandom">Random shape</button>
+        <button data-nav data-act="drawClear">Clear</button>
+        <button data-nav data-act="drawBuild" class="primary">Build &amp; race</button>
+        <button data-nav data-act="back">Back</button>
+      </nav>
+    </aside>
+  </div>
+  <div class="hint-bar">Follow the dotted guide from the <b style="color:#3ddc84">green</b> dot to the <b style="color:#ff5a5a">red</b> dot. Wobbles are fine; the game smooths and checks the loop.</div>
+</section>
+
+<section class="screen modal" id="s-phone"><div class="panel"><h2>Phone controller</h2>
+  <p class="small">Scan with your phone, then choose <b>A: tilt to steer</b> or <b>B: touchscreen</b>. Xbox / PlayStation controllers and the keyboard always work too.</p>
+  <div id="qr" class="qr"></div><p id="phone-status" class="small">Starting…</p>
+  <nav class="list"><button data-nav data-act="back" class="primary">Done</button></nav></div></section>
+
+<div id="vignette"></div>
+<div id="fps"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
